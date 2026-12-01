@@ -1,0 +1,149 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Sleep Tracker</title>
+<style>
+:root{--bg:#000;--card:#0e0e10;--line:#26262b;--tx:#fff;--mut:#9a9aa3;--gap:#26262b;--fut:#1c1c20;--ok:#3a8a40;--bad:#ff7466;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f3f8;--card:#fff;--line:#e3e2ea;--tx:#17161c;--mut:#6c6b78;--gap:#dcdce2;--fut:#efeff3;--bad:#d23b2d;color-scheme:light}}
+:root[data-theme="dark"]{--bg:#000}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,"SF Pro Text",Roboto,"Segoe UI",sans-serif}
+#app{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+header{display:flex;justify-content:space-between;align-items:center;margin:6px 2px 14px}h1{font-size:28px;margin:0}h3{margin:0 0 10px;font-size:17px}
+.lnk{background:var(--card);border:1px solid var(--line);color:var(--tx);font-size:15px;font-weight:600;padding:9px 16px;border-radius:999px;cursor:pointer}.lnk:active{opacity:.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;margin-bottom:14px}
+.now{color:var(--mut);margin:0 2px 14px}.now b{color:var(--tx)}
+.dt{font-size:20px;font-weight:700;margin-bottom:12px}
+.ends{position:relative;height:22px;color:var(--mut);font-size:15px;margin-bottom:6px}.ends span{position:absolute;top:0;white-space:nowrap}
+.bar{position:relative;height:58px;border-radius:14px;overflow:hidden}
+.seg,.gap{position:absolute;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+.seg{box-shadow:inset -2px 0 var(--card),inset 2px 0 var(--card);cursor:pointer}.seg b{font-size:15px}.seg small{font-size:10px;opacity:.85}
+.gap{color:var(--mut);font-size:13px;background:var(--gap)}.gap.fut{background:var(--fut)}.gap:not(.fut){cursor:pointer}
+.marks{position:relative;height:20px;margin-top:6px;color:var(--mut);font-size:12px}.marks span{position:absolute;transform:translateX(-50%)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:14px;margin-top:10px}.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.st{display:flex;gap:8px;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}.st div{flex:1}.st small{display:block;color:var(--mut);font-size:12px}.st b{font-size:17px}
+.sub{color:var(--mut);font-size:14px;margin:8px 0 0}
+.btn{border:1px solid var(--line);background:transparent;color:var(--tx);border-radius:999px;padding:14px 18px;font-size:17px;width:100%}
+.pri{background:var(--ok);border-color:var(--ok);color:#fff}.big{padding:17px;font-size:18px}.dng{color:var(--bad)}.btn:disabled{opacity:.35}
+.two{display:flex;gap:10px;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1px solid var(--line);background:transparent;color:var(--tx);border-radius:999px;padding:10px 15px;font-size:15px}.chip.on{background:#6455a0;border-color:#6455a0;color:#fff}
+input{width:100%;margin-top:6px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font-size:16px}
+label{display:block;margin-top:12px;color:var(--mut);font-size:14px}label i{font-style:normal;font-size:12px}
+.err{color:var(--bad);font-size:15px;margin:0 2px 12px}.badge{color:#ff9a4a;background:#2b1a0e;border-radius:999px;padding:5px 12px;font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.top h3{font-size:20px;margin:0}
+.cap{color:var(--mut);font-size:13px;letter-spacing:.04em;margin:12px 0}
+.ln{display:flex;justify-content:space-between;padding:6px 0}.ln span{color:var(--mut)}
+#m{display:none;position:fixed;inset:0;background:#0009;align-items:flex-end;justify-content:center;z-index:9}#m.show{display:flex}
+.sheet{background:var(--card);border:1px solid var(--line);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px))}.sheet p{margin:4px 0;color:var(--mut)}
+</style></head><body><div id="app"></div><div id="m"></div>
+<script>
+const $=s=>document.querySelector(s),M=6e4,p2=n=>String(n).padStart(2,'0');
+let S={periods:[]};try{S=JSON.parse(localStorage.getItem('st1'))||S}catch(e){}
+const save=()=>{try{localStorage.setItem('st1',JSON.stringify(S))}catch(e){}};
+const CAT={sleep:{n:'Сон',c:'#6455a0',t:'#fff'},wake:{n:'Бодрствование',c:'#d4b96a',t:'#2a2410'},reels:{n:'Reels',c:'#e0788a',t:'#2a1015'}},PAL=['#6fb1a0','#8aa8d8','#b995d6','#d6a07a','#9cc08a'];
+const info=p=>{if(p.cat!=='custom')return CAT[p.cat];let h=0;for(const c of p.name)h=(h*31+c.charCodeAt(0))>>>0;return{n:p.name,c:PAL[h%5],t:'#14181a'}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dayStart=t=>{const d=new Date(t);d.setHours(10,0,0,0);if(d.getTime()>t)d.setDate(d.getDate()-1);return d.getTime()};
+const nextDay=t=>{const d=new Date(t);d.setDate(d.getDate()+1);d.setHours(10,0,0,0);return d.getTime()};
+const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
+const dm=t=>{const d=new Date(t);return p2(d.getDate())+'.'+p2(d.getMonth()+1)+', '+['ВС','ПН','ВТ','СР','ЧТ','ПТ','СБ'][d.getDay()]};
+const dur=ms=>{const m=Math.round(ms/M),h=Math.floor(m/60),r=m%60;return h&&r?`${h} ч ${r} мин`:h?`${h} ч`:`${r} мин`};
+const li=t=>{const d=new Date(t);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${hm(t)}`};
+const parse=s=>{const t=s?new Date(s).getTime():0;return isNaN(t)?0:t};
+const effE=(p,now)=>p.e??Math.max(now,p.s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function tl(ds,list,now){
+ const de=nextDay(ds);let L=de-ds;
+ const gs=Math.min(...list.map(p=>p.s)),ge=Math.max(...list.map(p=>effE(p,now)));
+ const vs=Math.max(ds,gs),ve=Math.min(de,ge);
+ if(!(ve>vs))return'<p class="sub">Записей пока нет</p>';
+ const segs=list.map(p=>({p,s:Math.max(p.s,ds),e:Math.min(effE(p,now),de)})).filter(x=>x.e>x.s).sort((a,b)=>a.s-b.s);
+ ds=vs;L=ve-vs;
+ const pos=t=>{const c=(t-ds)/L*100;return`left:${c}%;transform:translateX(${c<8?0:c>92?-100:-50}%)`};
+ let h=`<div class="bar">`,cur=vs,cuts=[],used={};
+ segs.forEach(x=>{const w=(x.e-x.s)/L*100,i=info(x.p);used[i.n]=i.c;
+  h+=`<div class="seg" data-id="${x.p.id}" style="left:${(x.s-ds)/L*100}%;width:${w}%;background:${i.c};color:${i.t}">${w>=7?`<b>${dur(x.e-x.s)}</b>`:''}${w>=17?`<small>${esc(i.n)}</small>`:''}</div>`;
+  if(x.s>cur)cuts.push([cur,x.s]);cur=Math.max(cur,x.e)});
+ if(cur<ve)cuts.push([cur,ve]);
+ let hasGap=false;
+ cuts.forEach(([a,b])=>{(now>a&&now<b?[[a,now,0],[now,b,1]]:[[a,b,now<=a?1:0]]).forEach(([x,y,f])=>{if(!f)hasGap=true;const w=(y-x)/L*100;h+=`<div class="gap${f?' fut':''}" data-gs="${x}" data-ge="${y}" style="left:${(x-ds)/L*100}%;width:${w}%">${!f&&w>=18?'Не заполнено':''}</div>`})});
+ h+='</div><div class="marks">'+`<span style="${pos(vs)}">${hm(vs)}</span><span style="${pos(ve)}">${hm(ve)}</span>`;let last=0;
+ [...new Set(segs.flatMap(x=>[x.s,x.e]))].sort((a,b)=>a-b).forEach(t=>{const pc=(t-ds)/L*100;if(pc>=14&&pc<=86&&pc-last>=14){last=pc;h+=`<span style="left:${pc}%">${hm(t)}</span>`}});
+ h+='</div><div class="leg">'+Object.entries(used).map(([n,c])=>`<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')+(hasGap?'<span><i style="background:var(--gap)"></i>Не заполнено</span>':'')+'</div>';
+ return h}
+function statsH(ds,list,now){
+ const de=nextDay(ds);let sl=[],wk=0;
+ list.slice().sort((a,b)=>a.s-b.s).forEach(p=>{const s=Math.max(p.s,ds),e=Math.min(effE(p,now),de);if(e<=s)return;if(p.cat==='sleep')sl.push(e-s);else if(p.cat==='wake')wk+=e-s});
+ return`<div class="st"><div><small>Сон</small><b>${dur(sl.reduce((a,b)=>a+b,0))}</b></div><div><small>Бодрствование</small><b>${dur(wk)}</b></div><div><small>Периодов сна</small><b>${sl.length}</b></div></div>`+(sl.length?`<p class="sub">${sl.map((d,i)=>`${i+1}-й сон: ${dur(d)}`).join(' · ')}</p>`:'')}
+const dayCard=(ds,list,now,st)=>`<div class="card"><div class="dt">${dm(ds)} — ${dm(nextDay(ds))}</div>${tl(ds,list,now)}${st?statsH(ds,list,now):''}</div>`;
+
+let view='home',F=null,D=null,toEnd=false;const app=$('#app');
+function render(){const now=Date.now();
+ app.innerHTML=view==='home'?home(now):view==='hist'?hist(now):view==='add'?addV():prevV(now);
+ if(toEnd){scrollTo(0,document.body.scrollHeight);toEnd=false}}
+const go=v=>{view=v;scrollTo(0,0);render()};
+function home(now){const o=S.periods.find(p=>p.e===null);
+ return`<header><h1>Сон</h1><button class="lnk" data-a="hist">История ›</button></header>
+<p class="now">${o?`Сейчас: <b>${esc(info(o).n)}</b> с ${hm(o.s)} · ${dur(now-o.s)}`:'Нет активного периода'}</p>
+${dayCard(dayStart(now),S.periods,now,true)}<button class="btn pri big" data-a="add">+ Добавить</button>`}
+function hist(now){let h=`<header><h1>История</h1><button class="lnk" data-a="home">‹ Назад</button></header>`;
+ const today=dayStart(now),first=S.periods.length?dayStart(Math.min(...S.periods.map(p=>p.s))):today;
+ for(let ds=first,n=0;ds<=today&&n<400;ds=nextDay(ds),n++)h+=dayCard(ds,S.periods,now,true);
+ return h}
+function addV(){const now=Date.now();
+ return`<header><button class="lnk" data-a="home">‹ Назад</button><h1>${F.edit?'Изменить':'Добавить'}</h1></header>
+<div class="card"><h3>Что происходит?</h3><div class="chips">${[['sleep','Сон'],['wake','Бодрствование'],['reels','Залипание в Reels'],['custom','Своё']].map(([k,n])=>`<button class="chip${F.cat===k?' on':''}" data-a="cat" data-k="${k}">${n}</button>`).join('')}</div>
+${F.cat==='custom'?`<input placeholder="Название (например, Работа)" value="${esc(F.name)}" data-f="name">`:''}</div>
+<div class="card"><h3>Время</h3>${F.edit?'':`<div class="chips"><button class="chip${F.manual?'':' on'}" data-a="tm" data-k="0">Сейчас · ${hm(now)}</button><button class="chip${F.manual?' on':''}" data-a="tm" data-k="1">Указать вручную</button></div>`}
+${F.manual?`<label>Начало<input type="datetime-local" data-f="s" value="${F.s}"></label><label>Конец <i>(пусто — период ещё идёт)</i><input type="datetime-local" data-f="e" value="${F.e}"></label>`:''}</div>
+${F.err?`<p class="err">${F.err}</p>`:''}<button class="btn pri big" data-a="next">Далее</button>`}
+
+function makeDraft(){
+ const now=Date.now();
+ const s=F.manual?parse(F.s):Math.floor(now/M)*M,e=F.manual&&F.e?parse(F.e):null;
+ if(!s)return{err:'Укажи время начала'};
+ if(F.cat==='custom'&&!F.name.trim())return{err:'Введи название активности'};
+ if(s>now+M)return{err:'Начало не может быть в будущем'};
+ if(F.e&&!e)return{err:'Некорректное время конца'};
+ if(e!==null&&e<=s)return{err:'Конец должен быть позже начала'};
+ if(e!==null&&e>now+M)return{err:'Конец не может быть в будущем'};
+ const list=S.periods.filter(p=>p.id!==F.edit).map(p=>({...p}));
+ const np={id:F.edit||uid(),cat:F.cat,name:F.cat==='custom'?F.name.trim():'',s,e};
+ let closed=null;
+ if(!F.edit&&e===null){const o=list.find(p=>p.e===null&&p.s<s);if(o){o.e=s;closed=o}}
+ const errs=[],ne=e??Math.max(now,s);
+ list.forEach(q=>{if(s<effE(q,now)&&q.s<ne)errs.push(`Пересекается с записью «${esc(info(q).n)}» ${dm(q.s)} ${hm(q.s)}–${q.e?hm(q.e):'идёт'}`)});
+ list.push(np);return{list,np,closed,errs}}
+function prevV(now){const d=D;
+ let ds=dayStart(Math.min(d.np.s,d.closed?d.closed.s:Infinity)),hi=Math.max(effE(d.np,now),d.closed?d.closed.e:0),days='';
+ for(let n=0;ds<hi&&n<5;ds=nextDay(ds),n++)days+=dayCard(ds,d.list,now,false);
+ const ln=[d.closed,d.np].filter(Boolean).sort((a,b)=>a.s-b.s).map(p=>`<div class="ln"><span>${esc(info(p).n)}</span><b>${hm(p.s)}–${p.e?hm(p.e):'идёт'} · ${dur(effE(p,now)-p.s)}</b></div>`).join('');
+ return`<div class="card"><div class="top"><h3>Проверь, правильно ли мы поняли</h3><span class="badge">Черновик</span></div><div class="cap">ПРЕДВАРИТЕЛЬНАЯ ШКАЛА СУТОК</div></div>${days}
+<div class="card"><h3>Мы правильно поняли твои записи?</h3>${ln}${d.errs.length?`<p class="err">${d.errs.join('<br>')}<br>Исправь время — записи автоматически не меняются.</p>`:''}</div>
+<div class="two"><button class="btn pri" data-a="ok" ${d.errs.length?'disabled':''}>Да, всё верно</button><button class="btn" data-a="fix">Нет, исправить</button></div>`}
+function seg(id){const p=S.periods.find(x=>x.id===id);if(!p)return;const i=info(p),m=$('#m');
+ m.innerHTML=`<div class="sheet"><h3>${esc(i.n)}</h3><p>${dm(p.s)} ${hm(p.s)} — ${p.e?dm(p.e)+' '+hm(p.e):'идёт сейчас'}</p><p><b style="color:var(--tx)">${dur(effE(p,Date.now())-p.s)}</b></p>
+<div class="two"><button class="btn" data-a="edit" data-id="${id}">Изменить</button><button class="btn dng" data-a="del" data-id="${id}">Удалить</button></div><button class="btn" data-a="close">Закрыть</button></div>`;m.className='show'}
+function gap(a,b){const now=Date.now();let l=-Infinity,r=Infinity;
+ S.periods.forEach(p=>{const pe=effE(p,now);if(pe<=a&&pe>l)l=pe;if(p.s>=b&&p.s<r)r=p.s});
+ if(!isFinite(l))l=a;if(!isFinite(r))r=b;
+ F={cat:'sleep',name:'',manual:true,s:li(l),e:li(r),edit:null};go('add')}
+const closeM=()=>{$('#m').className=''};
+document.addEventListener('click',e=>{
+ const gp=e.target.closest('.gap:not(.fut)');if(gp&&view!=='prev'){gap(+gp.dataset.gs,+gp.dataset.ge);return}
+ const sg=e.target.closest('.seg');if(sg){seg(sg.dataset.id);return}
+ if(e.target.id==='m'){closeM();return}
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,now=Date.now();
+ if(a==='home')go('home');
+ else if(a==='hist'){toEnd=true;view='hist';render()}
+ else if(a==='add'){const o=S.periods.find(p=>p.e===null);F={cat:o&&o.cat==='sleep'?'wake':'sleep',name:'',manual:false,s:li(now),e:'',edit:null};go('add')}
+ else if(a==='cat'){F.cat=b.dataset.k;render()}
+ else if(a==='tm'){F.manual=b.dataset.k==='1';if(F.manual&&!F.s)F.s=li(now);render()}
+ else if(a==='next'){const d=makeDraft();if(d.err){F.err=d.err;render()}else{F.err='';D=d;go('prev')}}
+ else if(a==='fix'){view='add';render()}
+ else if(a==='ok'){S.periods=D.list.sort((x,y)=>x.s-y.s);save();F=D=null;go('home')}
+ else if(a==='close')closeM();
+ else if(a==='edit'){const p=S.periods.find(x=>x.id===b.dataset.id);closeM();F={cat:p.cat,name:p.name||'',manual:true,s:li(p.s),e:p.e?li(p.e):'',edit:p.id};go('add')}
+ else if(a==='del'){if(confirm('Удалить запись?')){S.periods=S.periods.filter(x=>x.id!==b.dataset.id);save();closeM();render()}}
+});
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&F)F[f]=e.target.value});
+setInterval(()=>{if(view==='home')render()},60000);
+render();
+</script></body></html>
