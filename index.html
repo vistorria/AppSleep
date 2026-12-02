@@ -32,16 +32,26 @@ label{display:block;margin-top:12px;color:var(--mut);font-size:14px}label i{font
 .ln{display:flex;justify-content:space-between;padding:6px 0}.ln span{color:var(--mut)}
 #m{display:none;position:fixed;inset:0;background:#0009;align-items:flex-end;justify-content:center;z-index:9}#m.show{display:flex}
 .sheet{background:var(--card);border:1px solid var(--line);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px))}.sheet p{margin:4px 0;color:var(--mut)}
-</style></head><body><div id="app"></div><div id="m"></div>
+.tx{background:none;border:0;color:var(--mut);font-size:14px;text-decoration:underline;padding:10px}.hint{color:var(--mut);font-size:13px;text-align:center;margin:0}#t{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--card);border:1px solid var(--line);color:var(--tx);padding:12px 18px;border-radius:999px;z-index:20;display:none;max-width:90%;text-align:center}
+</style></head><body><div id="app"></div><div id="m"></div><div id="t"></div><input type="file" id="fi" accept=".json,application/json" hidden>
 <script>
 const $=s=>document.querySelector(s),M=6e4,p2=n=>String(n).padStart(2,'0');
 let S={periods:[]};try{S=JSON.parse(localStorage.getItem('st1'))||S}catch(e){}
 const save=()=>{try{localStorage.setItem('st1',JSON.stringify(S))}catch(e){}};
-const CAT={sleep:{n:'Сон',c:'#6455a0',t:'#fff'},wake:{n:'Бодрствование',c:'#d4b96a',t:'#2a2410'},reels:{n:'Reels',c:'#e0788a',t:'#2a1015'}},PAL=['#6fb1a0','#8aa8d8','#b995d6','#d6a07a','#9cc08a'];
-const info=p=>{if(p.cat!=='custom')return CAT[p.cat];let h=0;for(const c of p.name)h=(h*31+c.charCodeAt(0))>>>0;return{n:p.name,c:PAL[h%5],t:'#14181a'}};
+const CAT={sleep:{n:'Сон',c:'#6455a0',t:'#fff'},wake:{n:'Бодрствование',c:'#d4b96a',t:'#2a2410'},reels:{n:'Reels',c:'#e0788a',t:'#2a1015'}},PAL=['#6fb1a0','#8aa8d8','#b995d6','#d6a07a','#9cc08a','#66c2d9','#d38fc0'];
+const ccol=n=>{S.cc=S.cc||{};if(!(n in S.cc)){const u=Object.values(S.cc);let i=0;while(u.includes(i)&&i<PAL.length)i++;S.cc[n]=i<PAL.length?i:u.length%PAL.length}return PAL[S.cc[n]]};
+const info=p=>p.cat!=='custom'?CAT[p.cat]:{n:p.name,c:ccol(p.name),t:'#14181a'};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const dayStart=t=>{const d=new Date(t);d.setHours(10,0,0,0);if(d.getTime()>t)d.setDate(d.getDate()-1);return d.getTime()};
-const nextDay=t=>{const d=new Date(t);d.setDate(d.getDate()+1);d.setHours(10,0,0,0);return d.getTime()};
+let DP=null;const PS=()=>DP||S.periods,HR=36e5;
+const anchor=t=>{const d=new Date(t);d.setHours(10,0,0,0);return d.getTime()};
+const addDays=(a,n)=>{const d=new Date(a);d.setDate(d.getDate()+n);d.setHours(10,0,0,0);return d.getTime()};
+/* Граница суток: около 10:00, но сдвигается к ближайшей границе записи, чтобы запись не рвалась (не дальше 11 ч). */
+function cut(A){const now=Date.now();
+ for(const p of PS()){const s=p.s,op=p.e===null,e=op?Math.max(now,s):p.e;
+  if(s<A&&A<e){const a=A-s,b=e-A,t=(op||a<b)?s:e,d=op?a:Math.min(a,b);return d<=11*HR?t:A}}
+ return A}
+const dayStart=t=>{const A=anchor(t);for(const k of [1,0,-1,-2]){const c=cut(addDays(A,k));if(c<=t)return c}return A};
+const nextDay=t=>{const A=anchor(t);for(let k=-1;k<4;k++){const c=cut(addDays(A,k));if(c>t)return c}return addDays(A,1)};
 const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
 const dm=t=>{const d=new Date(t);return p2(d.getDate())+'.'+p2(d.getMonth()+1)+', '+['ВС','ПН','ВТ','СР','ЧТ','ПТ','СБ'][d.getDay()]};
 const dur=ms=>{const m=Math.round(ms/M),h=Math.floor(m/60),r=m%60;return h&&r?`${h} ч ${r} мин`:h?`${h} ч`:`${r} мин`};
@@ -86,7 +96,7 @@ ${dayCard(dayStart(now),S.periods,now,true)}<button class="btn pri big" data-a="
 function hist(now){let h=`<header><h1>История</h1><button class="lnk" data-a="home">‹ Назад</button></header>`;
  const today=dayStart(now),first=S.periods.length?dayStart(Math.min(...S.periods.map(p=>p.s))):today;
  for(let ds=first,n=0;ds<=today&&n<400;ds=nextDay(ds),n++)h+=dayCard(ds,S.periods,now,true);
- return h}
+ return h+'<p class="hint"><button class="tx" data-a="bk">Резервная копия данных</button></p>'}
 function addV(){const now=Date.now();
  return`<header><button class="lnk" data-a="home">‹ Назад</button><h1>${F.edit?'Изменить':'Добавить'}</h1></header>
 <div class="card"><h3>Что происходит?</h3><div class="chips">${[['sleep','Сон'],['wake','Бодрствование'],['reels','Залипание в Reels'],['custom','Своё']].map(([k,n])=>`<button class="chip${F.cat===k?' on':''}" data-a="cat" data-k="${k}">${n}</button>`).join('')}</div>
@@ -111,7 +121,8 @@ function makeDraft(){
  const errs=[],ne=e??Math.max(now,s);
  list.forEach(q=>{if(s<effE(q,now)&&q.s<ne)errs.push(`Пересекается с записью «${esc(info(q).n)}» ${dm(q.s)} ${hm(q.s)}–${q.e?hm(q.e):'идёт'}`)});
  list.push(np);return{list,np,closed,errs}}
-function prevV(now){const d=D;
+function prevV(now){DP=D.list;try{return prevV0(now)}finally{DP=null}}
+function prevV0(now){const d=D;
  let ds=dayStart(Math.min(d.np.s,d.closed?d.closed.s:Infinity)),hi=Math.max(effE(d.np,now),d.closed?d.closed.e:0),days='';
  for(let n=0;ds<hi&&n<5;ds=nextDay(ds),n++)days+=dayCard(ds,d.list,now,false);
  const ln=[d.closed,d.np].filter(Boolean).sort((a,b)=>a.s-b.s).map(p=>`<div class="ln"><span>${esc(info(p).n)}</span><b>${hm(p.s)}–${p.e?hm(p.e):'идёт'} · ${dur(effE(p,now)-p.s)}</b></div>`).join('');
@@ -125,6 +136,7 @@ function gap(a,b){const now=Date.now();let l=-Infinity,r=Infinity;
  S.periods.forEach(p=>{const pe=effE(p,now);if(pe<=a&&pe>l)l=pe;if(p.s>=b&&p.s<r)r=p.s});
  if(!isFinite(l))l=a;if(!isFinite(r))r=b;
  F={cat:'sleep',name:'',manual:true,s:li(l),e:li(r),edit:null};go('add')}
+function bk(){$('#m').innerHTML=`<div class="sheet"><h3>Резервная копия</h3><p>Нужна редко, например перед обновлением приложения. Копия хранится в файле.</p><div class="two"><button class="btn" data-a="exp">Сохранить копию</button><button class="btn" data-a="imp">Загрузить копию</button></div><button class="btn" data-a="close">Закрыть</button></div>`;$('#m').className='show'}
 const closeM=()=>{$('#m').className=''};
 document.addEventListener('click',e=>{
  const gp=e.target.closest('.gap:not(.fut)');if(gp&&view!=='prev'){gap(+gp.dataset.gs,+gp.dataset.ge);return}
@@ -132,6 +144,9 @@ document.addEventListener('click',e=>{
  if(e.target.id==='m'){closeM();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,now=Date.now();
  if(a==='home')go('home');
+ else if(a==='bk')bk();
+ else if(a==='exp')exp();
+ else if(a==='imp')$('#fi').click();
  else if(a==='hist'){toEnd=true;view='hist';render()}
  else if(a==='add'){const o=S.periods.find(p=>p.e===null);F={cat:o&&o.cat==='sleep'?'wake':'sleep',name:'',manual:false,s:li(now),e:'',edit:null};go('add')}
  else if(a==='cat'){F.cat=b.dataset.k;render()}
@@ -145,5 +160,29 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&F)F[f]=e.target.value});
 setInterval(()=>{if(view==='home')render()},60000);
+/* Резервная копия: сохранить записи в файл и загрузить обратно */
+let tt;function toast(x){const t=$('#t');t.textContent=x;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>{t.style.display='none'},4000)}
+async function exp(){
+ const data=JSON.stringify({app:'AppSleep',v:1,exported:new Date().toISOString(),periods:S.periods,cc:S.cc||{}},null,1);
+ const name='AppSleep-backup-'+new Date().toISOString().slice(0,10)+'.json';
+ try{const f=new File([data],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}
+ catch(e){if(e&&e.name==='AbortError')return}
+ const u=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');
+ a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Копия подготовлена')}
+function impData(txt){
+ let d;try{d=JSON.parse(txt)}catch(e){return toast('Файл не читается. Это не копия AppSleep')}
+ const L=d&&d.app==='AppSleep'&&Array.isArray(d.periods)?d.periods:null;
+ if(!L)return toast('Это не копия AppSleep');
+ const ok=L.every(p=>p&&typeof p.id==='string'&&['sleep','wake','reels','custom'].includes(p.cat)&&Number.isFinite(p.s)&&(p.e===null||(Number.isFinite(p.e)&&p.e>p.s))&&(p.cat!=='custom'||(typeof p.name==='string'&&p.name.trim())));
+ if(!ok||L.filter(p=>p.e===null).length>1)return toast('В файле есть некорректные записи. Ничего не изменено');
+ if(!confirm(`Заменить текущие записи (${S.periods.length}) на записи из копии (${L.length})? Это нельзя отменить.`))return;
+ const cc={};if(d.cc&&typeof d.cc==='object')for(const k in d.cc)if(Number.isInteger(d.cc[k])&&d.cc[k]>=0&&d.cc[k]<PAL.length)cc[k]=d.cc[k];
+ S={periods:L.map(p=>({id:p.id,cat:p.cat,name:p.cat==='custom'?p.name.trim():'',s:p.s,e:p.e})).sort((a,b)=>a.s-b.s),cc};
+ S.periods.forEach(p=>{if(p.cat==='custom')ccol(p.name)});save();closeM();view='home';render();toast('Загружено записей: '+L.length)}
+$('#fi').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ const r=new FileReader();r.onload=()=>impData(String(r.result));r.onerror=()=>toast('Не удалось прочитать файл');r.readAsText(f)});
+
+[...S.periods].sort((a,b)=>a.s-b.s).forEach(p=>{if(p.cat==='custom')ccol(p.name)});save();
 render();
 </script></body></html>
