@@ -31,6 +31,7 @@ It started as a personal tool. When your sleep schedule gets irregular, it is ha
 ## Features (implemented)
 
 - **Activities:** Sleep, Wakefulness, "Reels scrolling", and your own custom activities with a name.
+- - **Emotions:** log emotions (e.g. Anger, Anxiety) tied to a specific time, separately or together with an activity.
 - **Quick entry:** start an activity "now" in one tap, or enter start and end times manually. An empty end time means the period is still going.
 - **Automatic closing:** starting a new open period closes the previous open one.
 - **Draft preview:** before anything is saved, the app shows a preview of the day's timeline and asks you to confirm it.
