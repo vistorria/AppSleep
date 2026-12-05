@@ -18,6 +18,9 @@ header{display:flex;justify-content:space-between;align-items:center;margin:6px 
 .gap{color:var(--mut);font-size:13px;background:var(--gap)}.gap.fut{background:var(--fut)}.gap:not(.fut){cursor:pointer}
 .marks{position:relative;height:20px;margin-top:6px;color:var(--mut);font-size:12px}.marks span{position:absolute;transform:translateX(-50%)}
 .leg{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:14px;margin-top:10px}.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.chip.add{border-style:dashed;color:var(--mut)}.chip .x{margin-left:10px;color:var(--bad);font-size:13px}.eadd{margin-top:12px}
+.ecols{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-top:6px}.ecols .er{display:flex;gap:8px;font-size:13.5px}.ecols .er span{flex:none;width:44px}.ecols .er i{font-style:normal}
+.so{display:flex;justify-content:flex-end;margin:-10px 8px 16px}.so .tx{padding:4px 2px;font-size:14px}
 .emr{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.emr small{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
 .st{display:flex;gap:8px;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}.st div{flex:1}.st small{display:block;color:var(--mut);font-size:12px}.st b{font-size:17px}
 .sub{color:var(--mut);font-size:14px;margin:8px 0 0}
@@ -61,6 +64,7 @@ const li=t=>{const d=new Date(t);return`${d.getFullYear()}-${p2(d.getMonth()+1)}
 const parse=s=>{const t=s?new Date(s).getTime():0;return isNaN(t)?0:t};
 const effE=(p,now)=>p.e??Math.max(now,p.s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
+const durC=ms=>{const m=Math.round(ms/M),h=Math.floor(m/60),r=m%60;return h&&!r?h+' ч':h?h+':'+p2(r):r+' м'};
 function tl(ds,list,now){
  const de=nextDay(ds);let L=de-ds;
  const gs=Math.min(...list.map(p=>p.s)),ge=Math.max(...list.map(p=>effE(p,now)));
@@ -70,8 +74,8 @@ function tl(ds,list,now){
  ds=vs;L=ve-vs;
  const pos=t=>{const c=(t-ds)/L*100;return`left:${c}%;transform:translateX(${c<8?0:c>92?-100:-50}%)`};
  let h=`<div class="bar">`,cur=vs,cuts=[],used={};
- segs.forEach(x=>{const w=(x.e-x.s)/L*100,i=info(x.p);used[i.n]=i.c;
-  h+=`<div class="seg" data-id="${x.p.id}" style="left:${(x.s-ds)/L*100}%;width:${w}%;background:${i.c};color:${i.t}">${w>=7?`<b>${dur(x.e-x.s)}</b>`:''}${w>=17?`<small>${esc(i.n)}</small>`:''}</div>`;
+ segs.forEach(x=>{const w0=(x.e-x.s)/L*100,w=Math.max(w0,2.2),i=info(x.p);used[i.n]=i.c;
+  h+=`<div class="seg" data-id="${x.p.id}" style="left:${Math.min((x.s-ds)/L*100,100-w)}%;width:${w}%;background:${i.c};color:${i.t}${w0<2.2?';z-index:2':''}">${w0>=8?`<b${w0<26?' style="font-size:12px"':''}>${w0>=26?dur(x.e-x.s):durC(x.e-x.s)}</b>`:''}${w0>=26?`<small>${esc(i.n)}</small>`:''}</div>`;
   if(x.s>cur)cuts.push([cur,x.s]);cur=Math.max(cur,x.e)});
  if(cur<ve)cuts.push([cur,ve]);
  let hasGap=false;
@@ -84,8 +88,10 @@ function statsH(ds,list,now){
  const de=nextDay(ds);let sl=[],wk=0;
  list.slice().sort((a,b)=>a.s-b.s).forEach(p=>{const s=Math.max(p.s,ds),e=Math.min(effE(p,now),de);if(e<=s)return;if(p.cat==='sleep')sl.push(e-s);else if(p.cat==='wake')wk+=e-s});
  return`<div class="st"><div><small>Сон</small><b>${dur(sl.reduce((a,b)=>a+b,0))}</b></div><div><small>Бодрствование</small><b>${dur(wk)}</b></div><div><small>Периодов сна</small><b>${sl.length}</b></div></div>`+(sl.length?`<p class="sub">${sl.map((d,i)=>`${i+1}-й сон: ${dur(d)}`).join(' · ')}</p>`:'')}
-const emoRows=ds=>{const de=nextDay(ds),L=(S.emo||[]).filter(x=>x.t>=ds&&x.t<de).sort((a,b)=>a.t-b.t);
- return L.length?`<div class="emr"><small>Эмоции</small>${L.map(x=>`<div class="er" data-a="emod" data-id="${x.id}"><span>${hm(x.t)}</span>${esc(x.k)}</div>`).join('')}</div>`:''};
+const emoRows=ds=>{const de=nextDay(ds),L=(S.emo||[]).filter(x=>x.t>=ds&&x.t<de).sort((a,b)=>a.t-b.t);if(!L.length)return'';
+ const row=x=>`<div class="er" data-a="emod" data-id="${x.id}"><span>${hm(x.t)}</span><i>${esc(x.k)}</i></div>`,day=x=>{const h=new Date(x.t).getHours();return h>=6&&h<18};
+ const cols=[L.filter(day),L.filter(x=>!day(x))].filter(c=>c.length);
+ return `<div class="emr"><small>Эмоции</small><div class="ecols">${cols.map(c=>`<div>${c.map(row).join('')}</div>`).join('')}</div></div>`};
 const dayCard=(ds,list,now,st,em)=>`<div class="card"><div class="dt">${dm(ds)} — ${dm(nextDay(ds))}</div>${tl(ds,list,now)}${st?statsH(ds,list,now):''}${em?emoRows(ds):''}</div>`;
 
 let view='home',F=null,D=null,toEnd=false;const app=$('#app');
@@ -99,7 +105,7 @@ function home(now){const o=S.periods.find(p=>p.e===null);
 ${dayCard(dayStart(now),S.periods,now,true)}<button class="btn pri big" data-a="add">+ Добавить</button>${emoBlock(now)}`}
 function hist(now){let h=`<header><h1>История</h1><button class="lnk" data-a="home">‹ Назад</button></header>`;
  const today=dayStart(now),first=S.periods.length?dayStart(Math.min(...S.periods.map(p=>p.s))):today;
- h+='<p class="hint" style="text-align:left;margin:0 0 6px"><button class="tx" data-a="sort">'+(S.sort==='old'?'Сначала старые':'Сначала новые')+'</button></p>';
+ h+='<div class="so"><button class="tx" data-a="sort">'+(S.sort==='old'?'Сначала старые':'Сначала новые')+'</button></div>';
  const cs=[];for(let ds=first,n=0;ds<=today&&n<400;ds=nextDay(ds),n++)cs.push(dayCard(ds,S.periods,now,true,true));
  h+=(S.sort==='old'?cs:cs.reverse()).join('');
  return h+'<p class="hint"><button class="tx" data-a="bk">Резервная копия данных</button></p>'}
@@ -111,8 +117,20 @@ ${F.edit?'':emoCard()}<div class="card"><h3>Время</h3>${F.edit?'':`<div cla
 ${F.manual?`<label>Начало<input type="datetime-local" data-f="s" value="${F.s}"></label><label>Конец <i>(пусто — период ещё идёт)</i><input type="datetime-local" data-f="e" value="${F.e}"></label>`:''}</div>
 ${F.err?`<p class="err">${F.err}</p>`:''}<button class="btn pri big" data-a="next">Далее</button>`}
 
-const EM=[['Спокойствие','😌'],['Радость','🙂'],['Много энергии','🤩'],['Игривость','😜'],['Плаксивость','😭'],['Раздражение','😠'],['Злость','😡'],['Гнев','🤬'],['Грусть','😢'],['Тревога','😰'],['Подавленность','😞'],['Чувство вины','😔'],['Навязчивые мысли','💭'],['Мало энергии','🪫'],['Апатия','😑'],['Растерянность','😕'],['Жёсткая самокритика','😣']];
-const emoCard=()=>`<div class="card"><h3>Эмоции</h3><div class="chips">${EM.map(([n,e])=>`<button class="chip${(F.emo||[]).includes(n)?' on':''}" data-a="emo" data-k="${n}">${e} ${n}</button>`).join('')}</div><p class="hint" style="text-align:left;margin-top:10px">Эмоция запишется на время, которое выбрано ниже.</p></div>`;
+const EM0=[['Спокойствие','😌'],['Радостно','🙂'],['Плаксивость','😭'],['Раздражение','😠'],['Злость','😡'],['Гнев','🤬'],['Грусть','☹️'],['Апатия','😑'],['Тревога','😰'],['Беспокойство','😟'],['Тремор внутренний','🫥'],['Навязчивые мысли','💭'],['Мало энергии','🪫'],['Жёсткая самокритика','😣']];
+const EMX=[['Много энергии','🤩'],['Игривость','😜'],['Подавленность','😞'],['Чувство вины','😔'],['Растерянность','😕'],['Перепады настроения','🥲'],['Усталость','😴'],['Скука','🥱'],['Одиночество','🫂'],['Стыд','😳'],['Страх','😨'],['Обида','😤'],['Ревность','😒'],['Благодарность','🙏'],['Нежность','🥰'],['Вдохновение','✨'],['Удивление','😮'],['Облегчение','😮‍💨'],['Надежда','🤞'],['Тоска','😿'],['Гордость','😎'],['Растроганность','🥹']];
+const emoList=()=>S.elist||EM0.map(([n,e])=>({n,e}));
+const low=x=>x.trim().toLowerCase();
+const sugg=q=>{const have=new Set(emoList().map(x=>low(x.n))),all=EMX.concat(EM0).filter(x=>!have.has(low(x[0]))).map(([n,e])=>({n,e}));q=low(q||'');return(q?all.filter(x=>low(x.n).includes(q)):all).slice(0,8)};
+const sugH=()=>{const q=(F.emoQ||'').trim(),m=sugg(q),same=emoList().some(x=>low(x.n)===low(q))||m.some(x=>low(x.n)===low(q));
+ return m.map(x=>`<button class="chip" data-a="emopick" data-k="${esc(x.n)}">${x.e} ${esc(x.n)}</button>`).join('')+(q&&!same?`<button class="chip" data-a="emonew">＋ «${esc(q)}»</button>`:'')};
+const emoAddPanel=()=>`<div class="eadd"><input id="eq" placeholder="Начни писать: тоска, стыд, рыдаю…" value="${esc(F.emoQ||'')}" data-f="emoQ" autocomplete="off"><div class="chips" id="esug" style="margin-top:10px">${sugH()}</div></div>`;
+const emoCard=()=>{const ed=F.emoEdit;return`<div class="card"><div class="top"><h3>Эмоции</h3><button class="tx" data-a="emoed" style="padding:0">${ed?'Готово':'Править список'}</button></div><div class="chips" style="margin-top:10px">${emoList().map(x=>`<button class="chip${((F.emo||[]).includes(x.n)&&!ed)||(ed&&F.emoSel===x.n)?' on':''}" data-a="${ed?'emoren':'emo'}" data-k="${esc(x.n)}">${x.e} ${esc(x.n)}${ed?`<span class="x" data-a="emodel" data-k="${esc(x.n)}">✕</span>`:''}</button>`).join('')}${ed?'':'<button class="chip add" data-a="emoadd">＋ Своё</button>'}</div>${F.emoAdd&&!ed?emoAddPanel():''}${ed&&F.emoSel?emoEditor():''}<p class="hint" style="text-align:left;margin-top:10px">${ed?'Нажми на эмоцию, чтобы изменить смайлик и название, или на ✕, чтобы убрать из списка.':'Эмоция запишется на время, которое выбрано ниже.'}</p></div>`};
+const EMJ=['😌','🙂','😭','😠','😡','🤬','☹️','😑','😰','😟','🫥','💭','🪫','😣','😢','😔','😞','😩','🥺','😳','😨','😤','🥱','😴','🤯','🥰','🤗','😬','💔','🔥','🌧️','✨'];
+const emoEditor=()=>{const x=emoList().find(y=>y.n===F.emoSel);if(!x)return'';
+ return`<div class="eadd"><label>Смайлик<input id="ee" data-f="eEmo" value="${esc(F.eEmo||x.e)}" maxlength="8"></label><label>Название<input id="en" data-f="eName" value="${esc(F.eName??x.n)}"></label><div class="chips" style="margin-top:12px">${EMJ.map(e=>`<button class="chip" data-a="emopk" data-k="${e}">${e}</button>`).join('')}</div><div class="two"><button class="btn pri" data-a="emosave">Сохранить</button><button class="btn" data-a="emocancel">Отмена</button></div></div>`};
+function addEmo(name){name=name.trim();if(!name)return;const f=EMX.concat(EM0).find(x=>low(x[0])===low(name)),ex=emoList().find(x=>low(x.n)===low(name));
+ const n=ex?ex.n:(f?f[0]:name);if(!ex)S.elist=emoList().concat([{n,e:f?f[1]:'💬'}]);F.emo=F.emo||[];if(!F.emo.includes(n))F.emo.push(n);F.emoAdd=false;F.emoQ='';save();render()}
 const emoLn=d=>(d.emos||[]).map(x=>`<div class="ln"><span>Эмоция</span><b>${hm(x.t)} · ${esc(x.k)}</b></div>`).join('');
 const emoOnly=d=>`<div class="card"><div class="top"><h3>Проверь, правильно ли мы поняли</h3><span class="badge">Черновик</span></div></div><div class="card"><h3>Мы правильно поняли твои записи?</h3>${emoLn(d)}</div>
 <div class="two"><button class="btn pri" data-a="ok">Да, всё верно</button><button class="btn" data-a="fix">Нет, исправить</button></div>`;
@@ -169,6 +187,19 @@ document.addEventListener('click',e=>{
  else if(a==='add'){const o=S.periods.find(p=>p.e===null);F={cat:o&&o.cat==='sleep'?'wake':'sleep',name:'',manual:false,s:li(now),e:'',edit:null,emo:[]};go('add')}
  else if(a==='cat'){F.cat=(F.cat===b.dataset.k&&!F.edit)?null:b.dataset.k;render()}
  else if(a==='emo'){F.emo=F.emo||[];const k=b.dataset.k,i=F.emo.indexOf(k);if(i<0)F.emo.push(k);else F.emo.splice(i,1);render()}
+ else if(a==='emoed'){F.emoEdit=!F.emoEdit;F.emoAdd=false;F.emoSel=null;render()}
+ else if(a==='emoadd'){F.emoAdd=!F.emoAdd;F.emoQ='';render();setTimeout(()=>{const i=$('#eq');if(i)i.focus()},50)}
+ else if(a==='emopick')addEmo(b.dataset.k);
+ else if(a==='emonew')addEmo(F.emoQ||'');
+ else if(a==='emoren'){const x=emoList().find(y=>y.n===b.dataset.k);if(x){F.emoSel=x.n;F.eEmo=x.e;F.eName=x.n;render()}}
+ else if(a==='emopk'){F.eEmo=b.dataset.k;const i=$('#ee');if(i)i.value=b.dataset.k}
+ else if(a==='emocancel'){F.emoSel=null;render()}
+ else if(a==='emosave'){const o=F.emoSel,n=(F.eName||'').trim(),e=(F.eEmo||'').trim();
+  if(!n||!e)return toast('Заполни смайлик и название');
+  if(n!==o&&emoList().some(x=>low(x.n)===low(n)))return toast('Такая эмоция уже есть');
+  S.elist=emoList().map(x=>x.n===o?{n,e}:x);if(n!==o){(S.emo||[]).forEach(x=>{if(x.k===o)x.k=n});F.emo=(F.emo||[]).map(k=>k===o?n:k)}
+  F.emoSel=null;save();render()}
+ else if(a==='emodel'){const o=b.dataset.k;if(confirm('Убрать «'+o+'» из списка? Старые записи останутся.')){S.elist=emoList().filter(x=>x.n!==o);F.emo=(F.emo||[]).filter(k=>k!==o);save();render()}}
  else if(a==='emod'){const x=(S.emo||[]).find(y=>y.id===b.dataset.id);if(x&&confirm('Удалить «'+x.k+'» '+hm(x.t)+'?')){S.emo=S.emo.filter(y=>y.id!==x.id);save();render()}}
  else if(a==='sort'){S.sort=S.sort==='old'?'new':'old';save();render();scrollTo(0,0)}
  else if(a==='tm'){F.manual=b.dataset.k==='1';if(F.manual&&!F.s)F.s=li(now);render()}
@@ -179,12 +210,13 @@ document.addEventListener('click',e=>{
  else if(a==='edit'){const p=S.periods.find(x=>x.id===b.dataset.id);closeM();F={cat:p.cat,name:p.name||'',manual:true,s:li(p.s),e:p.e?li(p.e):'',edit:p.id};go('add')}
  else if(a==='del'){if(confirm('Удалить запись?')){S.periods=S.periods.filter(x=>x.id!==b.dataset.id);save();closeM();render()}}
 });
-document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&F)F[f]=e.target.value});
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&F)F[f]=e.target.value;if(f==='emoQ'){const el=$('#esug');if(el)el.innerHTML=sugH()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='eq'){e.preventDefault();addEmo(F.emoQ||'')}});
 setInterval(()=>{if(view==='home')render()},60000);
 /* Резервная копия: сохранить записи в файл и загрузить обратно */
 let tt;function toast(x){const t=$('#t');t.textContent=x;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>{t.style.display='none'},4000)}
 async function exp(){
- const data=JSON.stringify({app:'AppSleep',v:1,exported:new Date().toISOString(),periods:S.periods,cc:S.cc||{},emo:S.emo||[]},null,1);
+ const data=JSON.stringify({app:'AppSleep',v:1,exported:new Date().toISOString(),periods:S.periods,cc:S.cc||{},emo:S.emo||[],elist:S.elist||null},null,1);
  const name='AppSleep-backup-'+new Date().toISOString().slice(0,10)+'.json';
  try{const f=new File([data],name,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}
@@ -199,7 +231,7 @@ function impData(txt){
  if(!ok||L.filter(p=>p.e===null).length>1)return toast('В файле есть некорректные записи. Ничего не изменено');
  if(!confirm(`Заменить текущие записи (${S.periods.length}) на записи из копии (${L.length})? Это нельзя отменить.`))return;
  const cc={};if(d.cc&&typeof d.cc==='object')for(const k in d.cc)if(Number.isInteger(d.cc[k])&&d.cc[k]>=0&&d.cc[k]<PAL.length)cc[k]=d.cc[k];
- S={periods:L.map(p=>({id:p.id,cat:p.cat,name:p.cat==='custom'?p.name.trim():'',s:p.s,e:p.e})).sort((a,b)=>a.s-b.s),cc,emo:Array.isArray(d.emo)?d.emo.filter(x=>x&&typeof x.id==='string'&&Number.isFinite(x.t)&&typeof x.k==='string'):[]};S.periods=norm(S.periods);
+ S={periods:L.map(p=>({id:p.id,cat:p.cat,name:p.cat==='custom'?p.name.trim():'',s:p.s,e:p.e})).sort((a,b)=>a.s-b.s),cc,emo:Array.isArray(d.emo)?d.emo.filter(x=>x&&typeof x.id==='string'&&Number.isFinite(x.t)&&typeof x.k==='string'):[]};if(Array.isArray(d.elist)&&d.elist.every(x=>x&&typeof x.n==='string'&&typeof x.e==='string'))S.elist=d.elist;S.periods=norm(S.periods);
  S.periods.forEach(p=>{if(p.cat==='custom')ccol(p.name)});save();closeM();view='home';render();toast('Загружено записей: '+L.length)}
 $('#fi').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  const r=new FileReader();r.onload=()=>impData(String(r.result));r.onerror=()=>toast('Не удалось прочитать файл');r.readAsText(f)});
